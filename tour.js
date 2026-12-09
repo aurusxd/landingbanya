@@ -131,3 +131,43 @@ reviewRail.addEventListener('lostpointercapture', () => {
   reviewDrag = null;
   reviewRail.classList.remove('dragging');
 });
+
+function initScrollReveal() {
+  if (reduced.matches || !('IntersectionObserver' in window)) return;
+
+  const blocks = document.querySelectorAll(`
+    .ribbon-divider,
+    .photo-section > *, .films > *, #quiz > *,
+    .trip-image, .trip-path > h2, .trip-path li, .trip-cta,
+    .stay-benefits h2, .stay-benefits dl > div,
+    .places > .section-head, .gallery-grid > article, .price-note,
+    .contact-section > *, .reviews > *, .faq > *, .end > *,
+    .site-footer > *
+  `);
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting || entry.boundingClientRect.bottom <= 0) {
+        reveal(entry.target);
+      }
+    }
+  });
+
+  function reveal(block) {
+    block.classList.remove('scroll-reveal-pending');
+    observer.unobserve(block);
+  }
+
+  const viewportBottom = document.documentElement.clientHeight;
+  for (const block of blocks) {
+    if (block.getBoundingClientRect().top < viewportBottom) continue;
+    block.classList.add('scroll-reveal', 'scroll-reveal-pending');
+    observer.observe(block);
+  }
+
+  document.addEventListener('focusin', event => {
+    const block = event.target.closest('.scroll-reveal-pending');
+    if (block) reveal(block);
+  });
+}
+
+initScrollReveal();

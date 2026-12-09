@@ -211,3 +211,13 @@ body > header .small {white-space:nowrap}
   header .brand {font-size:14px}
   header .small {padding-inline:8px}
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-reveal:not(.scroll-reveal-pending):not(:focus-within) {
+    transition: opacity .65s ease-out, translate .65s cubic-bezier(.2,.65,.3,1), filter .2s;
+  }
+  .scroll-reveal-pending:not(:focus-within) {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
