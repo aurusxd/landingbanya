@@ -1,9 +1,10 @@
 const $ = selector => document.querySelector(selector);
 const booking = $('#booking');
 const formats = {
-  house: 'Только дом',
-  both: 'Дом и баня с купанием',
-  bath: 'Только баня'
+  tomsk: 'Дом под Томском · до 5 гостей',
+  house: 'Дом в Шерегеше',
+  both: 'Дом и баня в Шерегеше',
+  bath: 'Только баня в Шерегеше'
 };
 const trip = { format: '', house: '', start: '', end: '', guests: 1 };
 let step = 1;
@@ -12,9 +13,10 @@ const galleries = [
   { title: 'Дом на 6 гостей', size: '6', pictures: [[71,'Гостиная с высокими окнами'],[66,'Дом зимой'],[73,'Спальное место'],[55,'Вид из окна'],[58,'Горы на закате']] },
   { title: 'Дом на 8 гостей', size: '8', pictures: [[82,'Кухня и обеденная зона'],[89,'Кровать в спальне'],[84,'Кухонный гарнитур'],[92,'Дом снаружи'],[108,'Заснеженные ели']] }
 ];
+galleries.push({title:'Дом под Томском',format:'tomsk',pictures:[["tomsk/2", "Дом среди сосен"], ["tomsk/9", "Гостиная"], ["tomsk/13", "Обеденный стол"], ["tomsk/30", "Зимой у дома"]]});
 for (const item of galleries) {
   let index = 0;
-  const card = document.querySelector('[data-place="' + (item.size || 'bath') + '"]');
+  const card = document.querySelector('[data-place="' + (item.size || item.format) + '"]');
   card.insertAdjacentHTML('afterbegin', `<div class="pict"><div class="frames"></div><span class="count"></span><div class="pict-controls"><button class="round" aria-label="Предыдущее фото: ${item.title}">←</button><button class="round" aria-label="Следующее фото: ${item.title}">→</button></div></div>`);
   const frames = card.querySelector('.frames');
   const photos = item.pictures.map(([file, description]) => {
@@ -67,10 +69,11 @@ function drawQuiz() {
   const panel = $('#step');
   const first = step === 1;
   const choices = [
+    ['tomsk', formats.tomsk, 'tomsk/2'],
     ['house', formats.house, 82],
     ['both', formats.both, 37],
     ['bath', formats.bath, 32]
-  ].filter(([value]) => trip.guests <= 8 || value === 'bath');
+  ].filter(([value]) => value === 'bath' || trip.guests <= (value === 'tomsk' ? 5 : 8));
   const sizeChoices = ['6', '8'].filter(size => Number(size) >= trip.guests);
   const houseField = `<fieldset class="quiz-house"><legend>В каком доме?</legend>${sizeChoices.map(size =>
     `<label><input type="radio" name="quiz-house" value="${size}" ${size === trip.house ? 'checked' : ''}> На ${size} гостей</label>`
@@ -80,12 +83,12 @@ function drawQuiz() {
     return `<button type="button" class="guest-number" data-size="${n}" aria-pressed="${n === trip.guests}">${n === 9 ? '9+' : n}</button>`;
   }).join('');
   const guestField = `<div class="guest-choice"><img src="assets/82.webp" alt="Общий стол в гостевом доме"><div class="guest-buttons" role="group" aria-label="Число гостей">${guestButtons}</div></div>`;
-  const formatField = `<div class="options">${options(choices, trip.format)}</div>${sizeChoices.length ? houseField : '<p class="note">В одном доме до 8 мест. Вместимость бани для вашей компании уточнит администратор</p>'}`;
+  const formatField = `<div class="options">${options(choices, trip.format)}</div>${sizeChoices.length ? houseField : '<p class="note">Вместимость бани в Шерегеше уточнит администратор</p>'}`;
   $('.progress span').style.width = first ? '50%' : '100%';
-  panel.innerHTML = `<span class="meta">Вопрос ${step} из 2</span><h3>${first ? 'Сколько человек вас будет?' : 'Где хотите отдохнуть?'}</h3>${first ? guestField : formatField}<div class="actions"><button id="back" ${first ? 'disabled' : ''}>← Назад</button><button id="next" class="next tagged"><small class="btn-badge">${first ? '2 вопроса' : 'к календарю'}</small>${first ? 'Подобрать отдых →' : 'Выбрать даты →'}</button></div>`;
+  panel.innerHTML = `<span class="meta">Вопрос ${step} из 2</span><h3>${first ? 'Сколько человек вас будет?' : 'Где хотите отдохнуть?'}</h3>${first ? guestField : formatField}<div class="actions"><button id="back" ${first ? 'disabled' : ''}>Назад</button><button id="next" class="next tagged"><small class="btn-badge">${first ? '2 вопроса' : 'к календарю'}</small>${first ? 'Подобрать отдых' : 'Выбрать даты'}</button></div>`;
   function updateChoice() {
     const field = panel.querySelector('.quiz-house');
-    if (field) field.hidden = !trip.format || trip.format === 'bath';
+    if (field) field.hidden = !trip.format || ['bath','tomsk'].includes(trip.format);
     $('#next').disabled = first ? false : !choices.some(([key]) => key === trip.format);
   }
   panel.oninput = event => {
@@ -103,7 +106,7 @@ function drawQuiz() {
   $('#back').onclick = () => { step = 1; drawQuiz(); };
   $('#next').onclick = () => {
     if (!first) { openBooking(); return; }
-    if (trip.guests > 8 && trip.format !== 'bath') trip.format = '';
+    if (trip.guests > 8 && !['bath','tomsk'].includes(trip.format)) trip.format = '';
     if (!trip.house || Number(trip.house) < trip.guests) trip.house = trip.guests <= 6 ? '6' : '8';
     step = 2;
     drawQuiz();
@@ -112,6 +115,7 @@ function drawQuiz() {
 }
 
 function startQuiz() {
+  trip.guests ||= 1;
   booking.hidden = true;
   $('#step').hidden = false;
   step = 1;
@@ -127,11 +131,20 @@ function followingDay(day) {
   date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0,10);
 }
-function openBooking() {
+function trackAlbum(event, place) {
+  (window.dataLayer ||= []).push({event, place});
+}
+function openBooking(selectedPlace) {
   trip.format ||= 'both';
   trip.house ||= trip.guests > 6 ? '8' : '6';
-  if (trip.guests > 8) trip.format = 'bath';
-  if (trip.guests > Number(trip.house) && trip.guests <= 8) trip.house = '8';
+  if (trip.format === 'tomsk' && trip.guests > 5) {
+    trip.guests = 0;
+  } else if (selectedPlace === '6' || selectedPlace === '8') {
+    if (trip.guests > Number(selectedPlace)) trip.guests = 0;
+  } else {
+    if (trip.guests > 8 && trip.format !== 'tomsk') trip.format = 'bath';
+    if (trip.guests > Number(trip.house) && trip.guests <= 8) trip.house = '8';
+  }
   renderBooking();
   $('#step').hidden = true;
   booking.hidden = false;
@@ -142,11 +155,33 @@ function openBooking() {
 function renderBooking() {
   const bath = trip.format === 'bath';
 
-  const stayLabel = bath ? 'Только баня' : 'Дом на ' + trip.house + (trip.format === 'both' ? ' гостей с баней' : ' гостей без бани');
-  $('#book-content').innerHTML = `<div class="trip-summary"><strong>${stayLabel}</strong><span>Число гостей: ${trip.guests > 8 ? '9 или больше' : trip.guests}</span><button id="change-trip" class="text-btn">Изменить выбор</button></div><form class="fields">
+  const tomsk = trip.format === 'tomsk';
+  const available = galleries.filter(item => item.format === 'bath' || trip.guests <= (item.format === 'tomsk' ? 5 : Number(item.size)));
+  const objectOptions = available.map(item => {
+    const value = item.size || item.format;
+    const selected = value === (['tomsk','bath'].includes(trip.format) ? trip.format : trip.house);
+    const title = item.size ? 'Шерегеш · ' + item.title : item.title;
+    return `<label><input type="radio" name="booking-object" value="${value}" ${selected ? 'checked' : ''}> ${title}</label>`;
+  }).join('');
+  $('#book-content').innerHTML = `<fieldset class="quiz-house booking-objects"><legend>Куда хотите поехать?</legend>${objectOptions}</fieldset><div class="trip-summary"><strong>${formats[trip.format]}</strong><label>Число гостей <select name="guests" form="booking-form" required><option value="" disabled ${trip.guests ? '' : 'selected'}>Укажите число</option>${Array.from({length: bath ? 9 : tomsk ? 5 : Number(trip.house)}, (_,i) => `<option value="${i+1}" ${trip.guests === i+1 ? 'selected' : ''}>${i===8?'9+':i+1}</option>`).join('')}</select></label><button id="change-trip" class="text-btn">Изменить выбор</button></div><form class="fields" id="booking-form">
   <label>${bath?'День посещения':'Заезд'}<input name="start" type="date" min="${today()}" value="${trip.start}" required></label>
   ${bath?'':`<label>Выезд<input name="end" type="date" min="${followingDay(trip.start || today())}" value="${trip.end}" required></label>`}
-  <div class="month-picker"></div><p class="note">В WhatsApp администратор уточнит доступность на ваши даты и итоговую стоимость</p><button class="dark">Проверить текст запроса →</button></form>`;
+  <div class="month-picker"></div><p class="note">В WhatsApp администратор уточнит доступность на ваши даты и итоговую стоимость</p><button class="dark">Проверить текст запроса</button></form>`;
+  document.querySelector('[name=guests]').onchange = event => {
+    trip.guests = Number(event.target.value);
+    renderBooking();
+    document.querySelector('[name=guests]').focus({preventScroll:true});
+  };
+  $('.booking-objects').onchange = event => {
+    const value = event.target.value;
+    if (['tomsk','bath'].includes(value)) trip.format = value;
+    else {
+      trip.house = value;
+      if (trip.format !== 'both') trip.format = 'house';
+    }
+    renderBooking();
+    document.querySelector('.booking-objects input:checked').focus({preventScroll:true});
+  };
   $('#change-trip').onclick = startQuiz;
   const form = $('#book-content form');
   const syncCalendar = mountCalendar(form);
@@ -163,12 +198,15 @@ function renderBooking() {
   form.onsubmit = e => {
     e.preventDefault();
     const date = value => value.split('-').reverse().join('.');
-    const stay = bath ? 'баню на ' + date(trip.start) : 'дом на ' + trip.house + ' гостей с ' + date(trip.start) + ' по ' + date(trip.end);
+    const stay = bath ? 'баню в Шерегеше на ' + date(trip.start) : (tomsk ? 'дом под Томском' : 'дом в Шерегеше на ' + trip.house + ' гостей') + ' с ' + date(trip.start) + ' по ' + date(trip.end);
     const extra = trip.format === 'both' ? ' Хотим также баню с купанием.' : '';
-    const msg = `Здравствуйте! Хотим забронировать ${stay}. Нас будет ${trip.guests > 8 ? '9 или больше' : trip.guests}.${extra} Подскажите, свободны ли даты, какая полная стоимость и нужен ли залог?`;
-    $('#book-content').innerHTML = '<p>Проверьте запрос и отправьте его администратору</p><textarea class="summary" aria-label="Текст запроса" readonly></textarea><div class="actions"><button id="edit">← Изменить</button><a class="dark" id="send" target="_blank" rel="noopener">Запросить цену в WhatsApp ↗</a></div><button id="copy" class="text-btn">Скопировать текст</button><p class="note" role="status"></p>';
+    const nights = (Date.parse(trip.end) - Date.parse(trip.start)) / 86400000;
+    const discount = !bath && nights >= (tomsk ? 2 : 5) ? ' Просим учесть скидку 10% на проживание.' : '';
+    const msg = `Здравствуйте! Хотим забронировать ${stay}. Нас будет ${trip.guests > 8 ? '9 или больше' : trip.guests}.${extra}${discount} Подскажите, свободны ли даты, какая полная стоимость и нужен ли залог?`;
+    $('#book-content').innerHTML = '<p>Проверьте запрос и отправьте его администратору</p><textarea class="summary" aria-label="Текст запроса" readonly></textarea><div class="actions"><button id="edit">Изменить</button><a class="dark" id="send" target="_blank" rel="noopener">Запросить цену в WhatsApp</a></div><button id="copy" class="text-btn">Скопировать текст</button><p class="note" role="status"></p>';
     $('.summary').value = msg;
-    $('#send').href = 'https://wa.me/' + (bath?'79039557213':'79069472950') + '?text=' + encodeURIComponent(msg);
+    $('#send').href = 'https://wa.me/' + (bath ? '79039557213' : tomsk ? '79521791491' : '79069472950') + '?text=' + encodeURIComponent(msg);
+    $('#send').onclick = () => trackAlbum('booking_whatsapp', bath || tomsk ? trip.format : trip.house);
     $('#edit').onclick = renderBooking;
     $('#copy').onclick = async () => {
       try { await navigator.clipboard.writeText(msg); $('#book-content [role=status]').textContent = 'Текст скопирован'; }
@@ -176,7 +214,7 @@ function renderBooking() {
     };
   };
 }
-document.querySelectorAll('[data-book]').forEach(button => button.onclick = openBooking);
+document.querySelectorAll('[data-book]').forEach(button => button.onclick = () => openBooking());
 document.querySelectorAll('a[href^="#"]').forEach(link => link.onclick = event => {
   event.preventDefault();
   $(link.getAttribute('href')).scrollIntoView({behavior:'smooth'});

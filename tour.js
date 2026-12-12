@@ -1,9 +1,10 @@
 const albums = [
-  {name:'Дом на 6 гостей', frames:[[66,'Зимой у дома'],[71,'Гостиная'],[73,'Спальня'],[45,'Общая комната'],[75,'Вид из окна'],[56,'Дом вечером'],[40,'Дом в лесу']]},
-  {name:'Дом на 8 гостей', frames:[[92,'Фасад'],[82,'Кухня и общий стол'],[89,'Спальня'],[83,'Гостиная'],[84,'Кухня'],[109,'Летом у дома']]},
-  {name:'Баня на дровах', frames:[['bath-rest-area','Предбанник'],[32,'Полки в парной'],[37,'Чан на террасе'],[0,'Дровяная печь'],[23,'Вид из парной'],[26,'Веники']]}
+  {place:'6', name:'Дом на 6 гостей', frames:[[66,'Зимой у дома'],[71,'Гостиная'],[73,'Спальня'],[45,'Общая комната'],[75,'Вид из окна'],[56,'Дом вечером'],[40,'Дом в лесу']]},
+  {place:'8', name:'Дом на 8 гостей', frames:[[92,'Фасад'],[82,'Кухня и общий стол'],[89,'Спальня'],[83,'Гостиная'],[84,'Кухня'],[109,'Летом у дома']]},
+  {place:'bath', name:'Баня на дровах', frames:[['bath-rest-area','Предбанник'],[32,'Полки в парной'],[37,'Чан на террасе'],[0,'Дровяная печь'],[23,'Вид из парной'],[26,'Веники']]}
 ];
-const sequence = albums.flatMap(album => album.frames.slice(0,3).map(([id,label]) => ({src:'assets/'+(album===albums[2]?'':'hero-')+id+'.webp', caption:album.name+' · '+label})));
+albums.push({place:'tomsk', name:'Дом под Томском', frames:[["tomsk/2", "Дом среди сосен"], ["tomsk/9", "Гостиная"], ["tomsk/13", "Обеденный стол"], ["tomsk/30", "Зимой у дома"], ["tomsk/31", "Летом у дома"], ["tomsk/22", "Спальное место"], ["tomsk/1", "Душевая"], ["tomsk/3", "У окна"], ["tomsk/4", "Вид с участка"], ["tomsk/5", "В прихожей"], ["tomsk/6", "Завтрак в доме"], ["tomsk/7", "Детали дома"], ["tomsk/8", "Чай на кухне"], ["tomsk/10", "На участке"], ["tomsk/11", "В ванной"], ["tomsk/12", "Вечерний свет"], ["tomsk/14", "Кухня"], ["tomsk/15", "Сервировка"], ["tomsk/16", "Вход на участок"], ["tomsk/17", "У дивана"], ["tomsk/18", "У окна зимой"], ["tomsk/19", "В столовой"], ["tomsk/20", "На кухне вечером"], ["tomsk/21", "Окно гостиной"], ["tomsk/23", "На втором уровне"], ["tomsk/24", "Вечером у окна"], ["tomsk/25", "Гостиная вечером"], ["tomsk/26", "Вид из коридора"], ["tomsk/27", "Ванная"], ["tomsk/28", "Полотенца"], ["tomsk/29", "Столовая"], ["tomsk/32", "Сосны зимой"]]});
+const sequence = albums.flatMap(album => album.frames.slice(0,3).map(([id,label]) => ({src:'assets/'+(album===albums[2] || album===albums[3]?'':'hero-')+id+'.webp', caption:(album===albums[3]?'':'Шерегеш · ')+album.name+' · '+label})));
 const layers = Array.from(document.querySelectorAll('.tour-background img'));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let slide = 0, visibleLayer = 0, request = 0, timer;
@@ -60,8 +61,22 @@ viewer.onkeydown = e => {
 };
 function selectAlbum(index) {
   currentAlbum = index;
+  const {place} = albums[index];
+  const rate = document.querySelector(`[data-place="${place}"] .price`);
+  $('.album-rate').replaceChildren(...Array.from(rate.children, node => node.cloneNode(true)));
+  const datesButton = $('#album-dates');
+  datesButton.textContent = place === 'bath' ? 'Проверить даты для бани' : 'Проверить даты для этого дома';
+  datesButton.onclick = () => {
+    trackAlbum('gallery_dates', place);
+    trip.format = ['tomsk','bath'].includes(place) ? place : 'house';
+    if (trip.format === 'house') trip.house = place;
+    openBooking(place);
+  };
+  if (galleryOnScreen) trackAlbum('gallery_view', place);
   document.querySelectorAll('.photo-tabs button').forEach((tab,i) => tab.setAttribute('aria-pressed',String(i===index)));
   const wall = $('.photo-wall');
+  const more = $('.more-photos');
+  more.hidden = index !== 3;
   wall.replaceChildren();
   albums[index].frames.forEach(([id,label],i) => {
     const button = document.createElement('button');
@@ -71,6 +86,7 @@ function selectAlbum(index) {
     img.alt = '';
     const caption = document.createElement('span');
     caption.textContent = label;
+    button.hidden = index === 3 && i >= 7;
     button.append(img,caption);
     button.onclick = () => viewPhoto(i);
     wall.append(button);
@@ -82,6 +98,17 @@ albums.forEach(({name},i) => {
   button.onclick = () => selectAlbum(i);
   $('.photo-tabs').append(button);
 });
+$('.more-photos').onclick = () => {
+  const hidden = document.querySelectorAll('.photo-wall button[hidden]');
+  hidden.forEach(button => button.hidden = false);
+  hidden[0]?.focus({preventScroll:true});
+  $('.more-photos').hidden = true;
+};
+let galleryOnScreen = false;
+new IntersectionObserver(([entry]) => {
+  galleryOnScreen = entry.isIntersecting;
+  if (galleryOnScreen) trackAlbum('gallery_view', albums[currentAlbum].place);
+}).observe($('.photo-tabs'));
 selectAlbum(0);
 const quickContact = document.querySelector('.quick');
 new IntersectionObserver(([entry]) => {
