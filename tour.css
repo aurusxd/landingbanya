@@ -157,7 +157,8 @@ body > header .small {white-space:nowrap}
 .rate-source {color:#57665e}.gallery-grid .text-btn {display:block;margin-top:12px}
 .guest-reviews {scrollbar-width:none;cursor:grab}
 .guest-reviews::-webkit-scrollbar {display:none}
-.guest-reviews.dragging {scroll-snap-type:none;cursor:grabbing;user-select:none}
+.guest-reviews.dragging,.guest-reviews.settling {scroll-snap-type:none}
+.guest-reviews.dragging {cursor:grabbing;user-select:none}
 .swipe-tip {margin:0 5vw 12px;color:#dac6a8;font-size:13px}
 .quiz {overflow:hidden}
 .ribbon-divider {overflow:hidden;padding-block:clamp(7px,1vw,22px)}

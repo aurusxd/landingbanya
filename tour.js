@@ -120,12 +120,46 @@ function updateReviewArrows() {
   reviewArrows[0].disabled = reviewRail.scrollLeft < 2;
   reviewArrows[1].disabled = reviewRail.scrollLeft + reviewRail.clientWidth >= reviewRail.scrollWidth - 2;
 }
+let reviewFrame;
+let reviewTarget;
+function reviewStops() {
+  const max = reviewRail.scrollWidth - reviewRail.clientWidth;
+  const first = reviewRail.firstElementChild.getBoundingClientRect().left;
+  return Array.from(reviewRail.children, card =>
+    Math.min(max, card.getBoundingClientRect().left - first)
+  );
+}
+function stopReviewMotion() {
+  cancelAnimationFrame(reviewFrame);
+  reviewTarget = null;
+  reviewRail.classList.remove('settling');
+}
+function slideReviewsTo(target) {
+  const start = reviewRail.scrollLeft;
+  const distance = target - start;
+  const duration = reduced.matches ? 0 : Math.min(420, 180 + Math.abs(distance) * 0.45);
+  const started = performance.now();
+  cancelAnimationFrame(reviewFrame);
+  reviewTarget = target;
+  reviewRail.classList.add('settling');
+  function move(now) {
+    const progress = duration ? Math.min(1, Math.max(0, now - started) / duration) : 1;
+    reviewRail.scrollLeft = start + distance * (1 - (1 - progress) ** 3);
+    if (progress < 1) reviewFrame = requestAnimationFrame(move);
+    else stopReviewMotion();
+  }
+  reviewFrame = requestAnimationFrame(move);
+}
 reviewArrows.forEach((button,index) => {
   button.onclick = () => {
-    const distance = reviewRail.children[1].offsetLeft - reviewRail.children[0].offsetLeft;
-    reviewRail.scrollBy({left:(index ? 1 : -1)*distance,behavior:reduced.matches ? 'instant' : 'smooth'});
+    const current = reviewTarget ?? reviewRail.scrollLeft;
+    const stops = reviewStops();
+    const next = index ? stops.find(x => x > current + 1) : stops.reverse().find(x => x < current - 1);
+    if (next != null) slideReviewsTo(next);
   };
 });
+reviewRail.addEventListener('wheel', stopReviewMotion, {passive:true});
+reviewRail.addEventListener('keydown', stopReviewMotion);
 reviewRail.addEventListener('scroll',updateReviewArrows,{passive:true});
 new ResizeObserver(updateReviewArrows).observe(reviewRail);
 reviewRail.querySelectorAll('blockquote').forEach(quote => {
@@ -146,15 +180,29 @@ reviewRail.querySelectorAll('blockquote').forEach(quote => {
 });
 let reviewDrag;
 reviewRail.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('a,button')) return;
-  reviewDrag = {id:e.pointerId,x:e.clientX,offset:reviewRail.scrollLeft};
-  reviewRail.setPointerCapture(e.pointerId);
+  if (e.pointerType !== 'mouse') return stopReviewMotion();
+  if (e.button !== 0 || e.target.closest('a,button')) return;
   reviewRail.classList.add('dragging');
+  stopReviewMotion();
+  reviewDrag = {id:e.pointerId,x:e.clientX,offset:reviewRail.scrollLeft,lastX:e.clientX,time:e.timeStamp,speed:0};
+  reviewRail.setPointerCapture(e.pointerId);
 });
 reviewRail.addEventListener('pointermove', e => {
-  if (reviewDrag?.id === e.pointerId) reviewRail.scrollLeft = reviewDrag.offset + reviewDrag.x - e.clientX;
+  if (reviewDrag?.id !== e.pointerId) return;
+  const elapsed = e.timeStamp - reviewDrag.time;
+  if (elapsed >= 12) {
+    reviewDrag.speed = (reviewDrag.lastX - e.clientX) / elapsed;
+    reviewDrag.lastX = e.clientX;
+    reviewDrag.time = e.timeStamp;
+  }
+  reviewRail.scrollLeft = reviewDrag.offset + reviewDrag.x - e.clientX;
 });
-reviewRail.addEventListener('lostpointercapture', () => {
+reviewRail.addEventListener('lostpointercapture', e => {
+  if (reviewDrag?.id !== e.pointerId) return;
+  const speed = e.timeStamp - reviewDrag.time < 80 ? reviewDrag.speed : 0;
+  const projected = reviewRail.scrollLeft + Math.max(-180, Math.min(180, speed * 110));
+  const nearest = reviewStops().reduce((a,b) => Math.abs(b - projected) < Math.abs(a - projected) ? b : a);
+  slideReviewsTo(nearest);
   reviewDrag = null;
   reviewRail.classList.remove('dragging');
 });
